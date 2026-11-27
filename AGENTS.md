@@ -24,7 +24,7 @@ Push-to-talk speech-to-text for Windows. Hold a hotkey, speak, release; the tran
 
 ## Notes
 - Pin npm dependencies to versions published at least 7 days ago.
-- Workers Free allows 10 ms CPU per request; keep clips short or use Workers Paid.
+- Workers Free allows 10 ms CPU per request. The Worker never reads or base64-encodes the audio: it passes the request body stream straight to Workers AI (`audio: { body, contentType }`), so CPU stays flat regardless of clip length.
 
 ## App architecture (app/)
 - `Core/` services: `KeyboardHook` (WH_KEYBOARD_LL; chord down/up, Esc, capture mode), `DictationController` (state machine: hold / double-tap hands-free / toggle / Esc / max length), `Recorder` (NAudio WaveIn, 16 kHz mono WAV), `WorkerClient`, `Paster` (clipboard snapshot → Ctrl+V via SendInput → restore), `CredentialStore` (Credential Manager target `Murmur/WorkerSecret`), `HistoryStore` (history.json), `AppSettings` (settings.json, auto-saves), `ThemeManager`, `StartupService` (HKCU Run).

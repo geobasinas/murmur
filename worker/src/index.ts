@@ -1,5 +1,3 @@
-import { Buffer } from "node:buffer";
-
 interface Env {
   AI: Ai;
   AUTH_TOKEN: string;
@@ -67,12 +65,11 @@ export default {
     }
     if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
 
-    const body = await req.arrayBuffer();
-    if (body.byteLength === 0)
+    if (!req.body || req.headers.get("Content-Length") === "0")
       return Response.json({ error: "Empty audio" }, { status: 400 });
 
     const url = new URL(req.url);
-    const audio = Buffer.from(body).toString("base64");
+    const audio = { body: req.body, contentType: req.headers.get("Content-Type") ?? "audio/wav" };
     const language = url.searchParams.get("language") ?? undefined;
     const vad = url.searchParams.get("vad") !== "0";
 
