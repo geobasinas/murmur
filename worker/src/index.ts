@@ -1,0 +1,81 @@
+import { Buffer } from "node:buffer";
+
+interface Env {
+  AI: Ai;
+  AUTH_TOKEN: string;
+  CF_ACCOUNT_ID?: string;
+  CF_ANALYTICS_TOKEN?: string;
+}
+
+const FREE_NEURONS = 10_000;
+
+const USAGE_QUERY = `query ($account: String!, $since: Time!, $until: Time!) {
+  viewer {
+    accounts(filter: { accountTag: $account }) {
+      aiInferenceAdaptiveGroups(limit: 10, filter: { datetime_geq: $since, datetime_leq: $until }) {
+        sum { totalNeurons }
+      }
+    }
+  }
+}`;
+
+type UsageReply = {
+  data?: { viewer?: { accounts?: { aiInferenceAdaptiveGroups?: { sum?: { totalNeurons?: number } }[] }[] } };
+  errors?: { message: string }[];
+};
+
+async function neuronsToday(env: Env): Promise<{ neurons: number } | { usageError: string } | null> {
+  if (!env.CF_ACCOUNT_ID || !env.CF_ANALYTICS_TOKEN) return null;
+  const now = new Date();
+  const since = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  try {
+    const r = await fetch("https://api.cloudflare.com/client/v4/graphql", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${env.CF_ANALYTICS_TOKEN}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        query: USAGE_QUERY,
+        variables: { account: env.CF_ACCOUNT_ID, since: since.toISOString(), until: now.toISOString() },
+      }),
+    });
+    const j = (await r.json()) as UsageReply;
+    if (j.errors?.length) return { usageError: j.errors[0].message };
+    const groups = j.data?.viewer?.accounts?.[0]?.aiInferenceAdaptiveGroups;
+    if (!groups) return { usageError: `Unexpected analytics response (${r.status})` };
+    return { neurons: groups.reduce((n, g) => n + (g.sum?.totalNeurons ?? 0), 0) };
+  } catch (e) {
+    return { usageError: String(e) };
+  }
+}
+
+export default {
+  async fetch(req: Request, env: Env): Promise<Response> {
+    if (req.headers.get("Authorization") !== `Bearer ${env.AUTH_TOKEN}`)
+      return new Response("Unauthorized", { status: 401 });
+
+    if (req.method === "GET") {
+      const usage = await neuronsToday(env);
+      return Response.json({ ok: true, limit: FREE_NEURONS, ...usage });
+    }
+    if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
+
+    const body = await req.arrayBuffer();
+    if (body.byteLength === 0)
+      return Response.json({ error: "Empty audio" }, { status: 400 });
+
+    const url = new URL(req.url);
+    const audio = Buffer.from(body).toString("base64");
+    const language = url.searchParams.get("language") ?? undefined;
+    const vad = url.searchParams.get("vad") !== "0";
+
+    try {
+      const r = await env.AI.run("@cf/openai/whisper-large-v3-turbo", {
+        audio,
+        language,
+        vad_filter: vad,
+      });
+      return Response.json({ text: r.text, words: r.word_count });
+    } catch (e) {
+      return Response.json({ error: String(e) }, { status: 502 });
+    }
+  },
+} satisfies ExportedHandler<Env>;

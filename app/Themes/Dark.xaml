@@ -1,0 +1,51 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Color x:Key="BgAppColor">#0F0F11</Color>
+    <Color x:Key="SurfaceColor">#17171A</Color>
+    <Color x:Key="SubtleColor">#1E1E22</Color>
+    <Color x:Key="MutedColor">#26262B</Color>
+    <Color x:Key="BorderColor">#232327</Color>
+    <Color x:Key="BorderStrongColor">#303036</Color>
+    <Color x:Key="TextPrimaryColor">#EDEDEF</Color>
+    <Color x:Key="TextSecondaryColor">#9D9DA5</Color>
+    <Color x:Key="TextTertiaryColor">#65656D</Color>
+    <Color x:Key="AccentColor">#EDEDEF</Color>
+    <Color x:Key="OnAccentColor">#0F0F11</Color>
+    <Color x:Key="RecColor">#F06A6E</Color>
+    <Color x:Key="OkColor">#3DD68C</Color>
+    <Color x:Key="DangerColor">#F06A6E</Color>
+    <Color x:Key="PillBgColor">#17171A</Color>
+    <Color x:Key="PillTextColor">#EDEDEF</Color>
+    <Color x:Key="PillMutedColor">#7C7C84</Color>
+    <Color x:Key="PillBorderColor">#2A2A2F</Color>
+    <SolidColorBrush x:Key="BgApp" Color="{StaticResource BgAppColor}"/>
+    <SolidColorBrush x:Key="Surface" Color="{StaticResource SurfaceColor}"/>
+    <SolidColorBrush x:Key="Subtle" Color="{StaticResource SubtleColor}"/>
+    <SolidColorBrush x:Key="Muted" Color="{StaticResource MutedColor}"/>
+    <SolidColorBrush x:Key="Border" Color="{StaticResource BorderColor}"/>
+    <SolidColorBrush x:Key="BorderStrong" Color="{StaticResource BorderStrongColor}"/>
+    <SolidColorBrush x:Key="TextPrimary" Color="{StaticResource TextPrimaryColor}"/>
+    <SolidColorBrush x:Key="TextSecondary" Color="{StaticResource TextSecondaryColor}"/>
+    <SolidColorBrush x:Key="TextTertiary" Color="{StaticResource TextTertiaryColor}"/>
+    <SolidColorBrush x:Key="Accent" Color="{StaticResource AccentColor}"/>
+    <SolidColorBrush x:Key="OnAccent" Color="{StaticResource OnAccentColor}"/>
+    <SolidColorBrush x:Key="Rec" Color="{StaticResource RecColor}"/>
+    <SolidColorBrush x:Key="Ok" Color="{StaticResource OkColor}"/>
+    <SolidColorBrush x:Key="Danger" Color="{StaticResource DangerColor}"/>
+    <SolidColorBrush x:Key="PillBg" Color="{StaticResource PillBgColor}"/>
+    <SolidColorBrush x:Key="PillText" Color="{StaticResource PillTextColor}"/>
+    <SolidColorBrush x:Key="PillMuted" Color="{StaticResource PillMutedColor}"/>
+    <SolidColorBrush x:Key="PillBorder" Color="{StaticResource PillBorderColor}"/>
+    <Color x:Key="SidebarColor">#0B0B0C</Color>
+    <SolidColorBrush x:Key="Sidebar" Color="{StaticResource SidebarColor}"/>
+    <Color x:Key="NavHoverColor">#18181B</Color>
+    <SolidColorBrush x:Key="NavHover" Color="{StaticResource NavHoverColor}"/>
+    <Color x:Key="NavSelectedColor">#222226</Color>
+    <SolidColorBrush x:Key="NavSelected" Color="{StaticResource NavSelectedColor}"/>
+    <Color x:Key="SegmentSelectedColor">#2E2E34</Color>
+    <SolidColorBrush x:Key="SegmentSelected" Color="{StaticResource SegmentSelectedColor}"/>
+    <Color x:Key="SwitchThumbOffColor">#75757D</Color>
+    <SolidColorBrush x:Key="SwitchThumbOff" Color="{StaticResource SwitchThumbOffColor}"/>
+    <Color x:Key="FocusBorderColor">#4A4A52</Color>
+    <SolidColorBrush x:Key="FocusBorder" Color="{StaticResource FocusBorderColor}"/>
+</ResourceDictionary>

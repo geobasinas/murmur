@@ -1,0 +1,21 @@
+# .NET
+bin/
+obj/
+publish/
+*.user
+*.suo
+.vs/
+.idea/
+TestResults/
+
+# Worker
+node_modules/
+.wrangler/
+.dev.vars*
+.env*
+dist/
+
+# OS / misc
+Thumbs.db
+.DS_Store
+*.log
