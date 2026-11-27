@@ -10,12 +10,20 @@
     <AssemblyName>Murmur</AssemblyName>
     <RootNamespace>Murmur</RootNamespace>
     <LangVersion>preview</LangVersion>
+    <Version>1.0.0</Version>
+    <StartupObject>Murmur.App</StartupObject>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
     <PackageReference Include="H.NotifyIcon.Wpf" Version="2.4.1" />
     <PackageReference Include="NAudio" Version="2.2.1" />
+    <PackageReference Include="Velopack" Version="1.2.161" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ApplicationDefinition Remove="App.xaml" />
+    <Page Include="App.xaml" />
   </ItemGroup>
 
   <ItemGroup>

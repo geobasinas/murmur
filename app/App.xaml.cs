@@ -5,6 +5,7 @@ using System.Windows.Threading;
 using H.NotifyIcon;
 using Murmur.Core;
 using Murmur.Views;
+using Velopack;
 
 namespace Murmur;
 
@@ -32,6 +33,18 @@ public partial class App : Application
     ContextMenu? _trayMenu;
     MenuItem? _headerItem;
     MenuItem? _pauseItem;
+    MenuItem? _updateItem;
+    Separator? _updateSep;
+    readonly UpdateService _updates = new();
+
+    [STAThread]
+    static void Main(string[] args)
+    {
+        VelopackApp.Build().SetAutoApplyOnStartup(true).Run();
+        var app = new App();
+        app.InitializeComponent();
+        app.Run();
+    }
 
     public static AppSettings Settings => ((App)Current)._settings!;
     public static HistoryStore History => ((App)Current)._history!;
@@ -88,6 +101,9 @@ public partial class App : Application
 
         CreateTray();
 
+        _updates.PendingChanged += () => Dispatcher.BeginInvoke(RefreshMenu);
+        _updates.Start();
+
         if (!e.Args.Contains("--background"))
             ShowMainWindow();
     }
@@ -115,7 +131,7 @@ public partial class App : Application
     ContextMenu BuildMenu()
     {
         var menu = new ContextMenu { Style = (Style)Resources["TrayContextMenu"] };
-        void Item(string header, bool enabled = true, Action? click = null)
+        MenuItem Item(string header, bool enabled = true, Action? click = null)
         {
             var mi = new MenuItem
             {
@@ -125,8 +141,14 @@ public partial class App : Application
             };
             if (click != null) mi.Click += (_, _) => click();
             menu.Items.Add(mi);
+            return mi;
         }
-        void Sep() => menu.Items.Add(new Separator { Style = (Style)Resources["TraySeparator"] });
+        Separator Sep()
+        {
+            var sep = new Separator { Style = (Style)Resources["TraySeparator"] };
+            menu.Items.Add(sep);
+            return sep;
+        }
 
         _headerItem = new MenuItem
         {
@@ -134,23 +156,25 @@ public partial class App : Application
             IsEnabled = false,
             Style = (Style)Resources["TrayMenuItem"],
         };
-        menu.Items.Add(_headerItem);                                    // 0
-        Sep();                                                          // 1
-        Item("Dictate", click: () => _controller?.StartHandsFree()); // 2
-        Item("Pause 1 hour", click: () =>                           // 3
+        menu.Items.Add(_headerItem);
+        Sep();
+        _updateItem = Item("", click: () => _updates.RestartToUpdate());
+        _updateSep = Sep();
+        Item("Dictate", click: () => _controller?.StartHandsFree());
+        _pauseItem = Item("Pause 1 hour", click: () =>
         {
             if (_controller?.Paused == true) _controller.Resume();
             else _controller?.PauseFor(TimeSpan.FromHours(1));
             RefreshMenu();
         });
-        Sep();                                                          // 4
-        Item("Open", click: () => ShowMainWindow());             // 5
-        Item("Settings", click: () => ShowMainWindow(MainPage.Settings)); // 6
-        Sep();                                                          // 7
-        Item("Quit", click: Quit);                                      // 8
+        Sep();
+        Item("Open", click: () => ShowMainWindow());
+        Item("Settings", click: () => ShowMainWindow(MainPage.Settings));
+        Sep();
+        Item("Quit", click: Quit);
         menu.Opened += (_, _) => RefreshMenu();
         _trayMenu = menu;
-        _pauseItem = menu.Items[3] as MenuItem;
+        RefreshMenu();
         return menu;
     }
 
@@ -172,6 +196,15 @@ public partial class App : Application
         if (_headerItem != null) _headerItem.Header = TrayHeaderText();
         if (_pauseItem != null)
             _pauseItem.Header = _controller?.Paused == true ? "Resume" : "Pause 1 hour";
+        var pending = _updates.Pending;
+        if (_updateItem != null && _updateSep != null)
+        {
+            var show = pending != null;
+            _updateItem.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            _updateSep.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            if (pending != null)
+                _updateItem.Header = $"Update to v{pending.TargetFullRelease.Version} · restart";
+        }
     }
 
     void UpdateTrayHeader() => RefreshMenu();

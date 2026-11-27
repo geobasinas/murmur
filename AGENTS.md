@@ -14,6 +14,8 @@ Push-to-talk speech-to-text for Windows. Hold a hotkey, speak, release; the tran
 - Worker local dev: `npm run dev` (in `worker/`; Workers AI calls hit the real account)
 - Regenerate Worker types after editing `wrangler.jsonc`: `npm run types`
 - Deploy Worker: `npx wrangler secret put AUTH_TOKEN` once, then `npm run deploy`
+- Release app: bump `<Version>` in `app/Murmur.csproj`, push to `main`; `.github/workflows/release.yml` builds, packs with Velopack (`vpk`, packId `geobasinas.Murmur`) and publishes a GitHub release. Skips if the tag already exists.
+- Local pack test: `dotnet publish app/Murmur.csproj -c Release -o publish -r win-x64 --self-contained true` then `vpk pack -u geobasinas.Murmur --packTitle Murmur --mainExe Murmur.exe -v <ver> -p publish --icon app/Assets/murmur.ico`
 
 ## Worker API
 - Auth: `Authorization: Bearer <AUTH_TOKEN>` on every request; 401 otherwise.
@@ -32,4 +34,5 @@ Push-to-talk speech-to-text for Windows. Hold a hotkey, speak, release; the tran
 - Data: `%LOCALAPPDATA%\Murmur` (settings.json, history.json, clips\, error.log).
 - `Views/`: `MainWindow` (custom chrome; History, Settings, Onboarding pages), `OverlayWindow` (non-activating pill), `ShortcutDialog`, `ConfirmDialog`. `Themes/`: Light/Dark tokens, Controls, Icons.
 - Injected keys (SendInput) are ignored by the hook, so the hotkey flow can only be tested with a real keyboard.
-- Packages pinned: NAudio 2.2.1, H.NotifyIcon.Wpf 2.4.1, CommunityToolkit.Mvvm 8.4.0. C# preview (partial properties).
+- Packages pinned: NAudio 2.2.1, H.NotifyIcon.Wpf 2.4.1, CommunityToolkit.Mvvm 8.4.0, Velopack 1.2.161 (the `vpk` CLI must use the same version). C# preview (partial properties).
+- Updates: `UpdateService` checks GitHub releases at startup and then every 6h, downloads in background; `SetAutoApplyOnStartup(true)` applies on next launch, tray menu offers immediate restart. No-op when not installed (dev runs). Velopack installs to `%LOCALAPPDATA%\geobasinas.Murmur` — deliberately different from the `%LOCALAPPDATA%\Murmur` data folder so updates/uninstalls never touch settings/history.

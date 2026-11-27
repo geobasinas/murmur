@@ -1,0 +1,57 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Get Version from Project File
+        id: get-version
+        shell: bash
+        run: echo "version=$(grep -oE '<Version>[^<]+' app/Murmur.csproj | sed 's/<Version>//')" >> $GITHUB_OUTPUT
+
+      - name: Check if release already exists
+        id: check-release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "v${{ steps.get-version.outputs.version }}" --repo ${{ github.repository }} >/dev/null 2>&1; then
+            echo "exists=true" >> $GITHUB_OUTPUT
+          else
+            echo "exists=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Install .NET
+        if: steps.check-release.outputs.exists == 'false'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish Application
+        if: steps.check-release.outputs.exists == 'false'
+        run: dotnet publish app/Murmur.csproj -c Release -o publish -r win-x64 --self-contained true
+
+      - name: Create Velopack Release
+        if: steps.check-release.outputs.exists == 'false'
+        shell: bash
+        run: |
+          dotnet tool install -g vpk --version 1.2.161
+          vpk download github --repoUrl https://github.com/${{ github.repository }} --token ${{ secrets.GITHUB_TOKEN }} || echo "No previous release, skipping download"
+          vpk pack -u geobasinas.Murmur --packTitle Murmur --mainExe Murmur.exe -v ${{ steps.get-version.outputs.version }} -p publish --icon app/Assets/murmur.ico
+          vpk upload github --repoUrl https://github.com/${{ github.repository }} --token ${{ secrets.GITHUB_TOKEN }} --publish --releaseName "Murmur v${{ steps.get-version.outputs.version }}" --tag v${{ steps.get-version.outputs.version }}
+
+      - name: Skip notice
+        if: steps.check-release.outputs.exists == 'true'
+        run: echo "Release v${{ steps.get-version.outputs.version }} already exists; bump <Version> in app/Murmur.csproj to publish a new release."
