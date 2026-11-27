@@ -6,9 +6,6 @@ namespace Murmur.Core;
 
 public static class Paster
 {
-    static readonly string[] SnapshotFormats =
-        { DataFormats.Text, DataFormats.UnicodeText, DataFormats.Rtf, DataFormats.Html, DataFormats.FileDrop, DataFormats.Bitmap };
-
     static void SetTextWithRetry(string text)
     {
         for (int i = 0; ; i++)
@@ -26,27 +23,12 @@ public static class Paster
             return;
         }
 
-        // Snapshot clipboard
-        var snapshot = new DataObject();
-        var hadAny = false;
-        try
-        {
-            var clip = Clipboard.GetDataObject();
-            if (clip != null)
-            {
-                foreach (var f in SnapshotFormats)
-                {
-                    if (clip.GetDataPresent(f))
-                    {
-                        var d = clip.GetData(f);
-                        if (d != null) { snapshot.SetData(f, d); hadAny = true; }
-                    }
-                }
-            }
-        }
-        catch { }
+        ClipboardSnapshot snapshot;
+        try { snapshot = ClipboardSnapshot.Capture(); }
+        catch { snapshot = new ClipboardSnapshot(); }
 
         SetTextWithRetry(text);
+        var ours = Native.GetClipboardSequenceNumber();
         await Task.Delay(30);
 
         // Release logically-held modifiers
@@ -71,11 +53,8 @@ public static class Paster
         Native.SendInput((uint)seq.Length, seq, Marshal.SizeOf<Native.INPUT>());
 
         await Task.Delay(400);
-        try
-        {
-            if (hadAny) Clipboard.SetDataObject(snapshot, true);
-            else Clipboard.Clear();
-        }
+        if (Native.GetClipboardSequenceNumber() != ours) return;
+        try { snapshot.Restore(); }
         catch { }
     }
 
