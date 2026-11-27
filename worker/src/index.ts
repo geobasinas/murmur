@@ -9,6 +9,15 @@ interface Env {
 
 const FREE_NEURONS = 10_000;
 
+const sha256 = async (s: string) =>
+  crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+
+async function authorized(header: string | null, token: string | undefined): Promise<boolean> {
+  if (!header || !token) return false;
+  const [a, b] = await Promise.all([sha256(header), sha256(`Bearer ${token}`)]);
+  return crypto.subtle.timingSafeEqual(a, b);
+}
+
 const USAGE_QUERY = `query ($account: String!, $since: Time!, $until: Time!) {
   viewer {
     accounts(filter: { accountTag: $account }) {
@@ -49,7 +58,7 @@ async function neuronsToday(env: Env): Promise<{ neurons: number } | { usageErro
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
-    if (req.headers.get("Authorization") !== `Bearer ${env.AUTH_TOKEN}`)
+    if (!(await authorized(req.headers.get("Authorization"), env.AUTH_TOKEN)))
       return new Response("Unauthorized", { status: 401 });
 
     if (req.method === "GET") {
