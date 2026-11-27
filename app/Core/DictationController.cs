@@ -189,8 +189,9 @@ public sealed class DictationController
         _lastWav = wav;
         try
         {
+            var upload = await AudioEncoder.ForUploadAsync(wav);
             var t = await WorkerClient.TranscribeAsync(
-                wav, _settings.Endpoint, CredentialStore.Get() ?? "",
+                upload, _settings.Endpoint, CredentialStore.Get() ?? "",
                 _settings.TrimSilence, CancellationToken.None);
             var text = t.Text.Trim();
             if (text.Length == 0)

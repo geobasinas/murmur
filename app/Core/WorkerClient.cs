@@ -79,7 +79,7 @@ public static class WorkerClient
     }
 
     public static async Task<Transcript> TranscribeAsync(
-        byte[] wav, string endpoint, string secret, bool vad, CancellationToken ct)
+        EncodedAudio audio, string endpoint, string secret, bool vad, CancellationToken ct)
     {
         EnsureConfigured(endpoint, secret);
         var url = BuildUrl(endpoint, vad);
@@ -87,8 +87,8 @@ public static class WorkerClient
         {
             using var req = new HttpRequestMessage(HttpMethod.Post, url);
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", secret);
-            req.Content = new ByteArrayContent(wav);
-            req.Content.Headers.ContentType = new MediaTypeHeaderValue("audio/wav");
+            req.Content = new ByteArrayContent(audio.Data);
+            req.Content.Headers.ContentType = new MediaTypeHeaderValue(audio.ContentType);
             using var resp = await Http.SendAsync(req, ct).ConfigureAwait(false);
             var body = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
             if (resp.StatusCode == HttpStatusCode.Unauthorized)
