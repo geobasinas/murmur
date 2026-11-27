@@ -3,6 +3,8 @@ interface Env {
   AUTH_TOKEN: string;
   CF_ACCOUNT_ID?: string;
   CF_ANALYTICS_TOKEN?: string;
+  TRANSCRIBE_LIMITER: RateLimit;
+  AUTH_FAILED_LIMITER: RateLimit;
 }
 
 const FREE_NEURONS = 10_000;
@@ -54,10 +56,21 @@ async function neuronsToday(env: Env): Promise<{ neurons: number } | { usageErro
   }
 }
 
+const tooMany = () =>
+  Response.json({ error: "Rate limit exceeded, try again in a minute" }, { status: 429, headers: { "Retry-After": "60" } });
+
+const hexOf = (buf: ArrayBuffer) =>
+  [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
-    if (!(await authorized(req.headers.get("Authorization"), env.AUTH_TOKEN)))
+    if (!(await authorized(req.headers.get("Authorization"), env.AUTH_TOKEN))) {
+      const { success } = await env.AUTH_FAILED_LIMITER.limit({
+        key: req.headers.get("cf-connecting-ip") ?? "unknown",
+      });
+      if (!success) return tooMany();
       return new Response("Unauthorized", { status: 401 });
+    }
 
     if (req.method === "GET") {
       const usage = await neuronsToday(env);
@@ -67,6 +80,11 @@ export default {
 
     if (!req.body || req.headers.get("Content-Length") === "0")
       return Response.json({ error: "Empty audio" }, { status: 400 });
+
+    const { success } = await env.TRANSCRIBE_LIMITER.limit({
+      key: hexOf(await sha256(`Bearer ${env.AUTH_TOKEN}`)),
+    });
+    if (!success) return tooMany();
 
     const url = new URL(req.url);
     const audio = { body: req.body, contentType: req.headers.get("Content-Type") ?? "audio/wav" };
