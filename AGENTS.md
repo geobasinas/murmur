@@ -34,5 +34,6 @@ Push-to-talk speech-to-text for Windows. Hold a hotkey, speak, release; the tran
 - Data: `%LOCALAPPDATA%\Murmur` (settings.json, history.json, clips\, error.log).
 - `Views/`: `MainWindow` (custom chrome; History, Settings, Onboarding pages), `OverlayWindow` (non-activating pill), `ShortcutDialog`, `ConfirmDialog`. `Themes/`: Light/Dark tokens, Controls, Icons.
 - Injected keys (SendInput) are ignored by the hook, so the hotkey flow can only be tested with a real keyboard.
+- Icons: regenerate with `python app/Assets/make_icon.py` (Pillow). Multi-size ICO 16-256, small sizes use thinner bars/wider gaps.
 - Packages pinned: NAudio 2.2.1, H.NotifyIcon.Wpf 2.4.1, CommunityToolkit.Mvvm 8.4.0, Velopack 1.2.161 (the `vpk` CLI must use the same version). C# preview (partial properties).
 - Updates: `UpdateService` checks GitHub releases at startup and then every 6h, downloads in background; `SetAutoApplyOnStartup(true)` applies on next launch, tray menu offers immediate restart. No-op when not installed (dev runs). Velopack installs to `%LOCALAPPDATA%\geobasinas.Murmur` — deliberately different from the `%LOCALAPPDATA%\Murmur` data folder so updates/uninstalls never touch settings/history.
