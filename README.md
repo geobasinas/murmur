@@ -1,27 +1,36 @@
 # Murmur
 
-Push-to-talk speech-to-text for Windows. Hold a hotkey, speak, release — the transcript is typed wherever your cursor is.
+Murmur is push-to-talk dictation for Windows. Hold a hotkey, speak, release. Murmur pastes the transcript wherever your cursor is.
 
-Runs quietly in the system tray, with a minimal overlay pill while you dictate.
+It lives in the system tray and stays out of the way. While you talk, a small pill shows that it is recording. When the text comes back, it lands in the app you were already using.
 
-## Features
+## Why it works this way
 
-- **Hold-to-talk** — hold your hotkey, speak, release to paste. Double-tap for hands-free recording, or use toggle mode.
-- **Types anywhere** — pastes at the cursor in any app, and restores your clipboard afterwards exactly as it was.
-- **Fast** — audio is compressed to MP3 before upload, so transcription starts sooner.
-- **Private by default** — audio goes only to *your own* Cloudflare Worker; nothing is shared with third parties. Transcript history stays on your machine and you control how long it's kept.
-- **Yours to configure** — custom hotkey, microphone selection, silence trimming, history retention, light/dark theme.
-- **Self-updating** — updates download in the background and apply on restart.
+Murmur splits the job in two. A small WPF app on .NET 10 handles the microphone, hotkey, clipboard, and pasting. A Cloudflare Worker that you deploy yourself sends the audio to [Whisper large-v3-turbo](https://developers.cloudflare.com/workers-ai/models/whisper-large-v3-turbo/) on Workers AI.
 
-## How it works
+That is more setup than a typical dictation app. It also means there is no Murmur-operated server in the middle. The Worker code is in this repository, and it does not store audio or transcripts. It is about a hundred lines of TypeScript, so you can read the whole transcription path yourself.
 
-Murmur is a small native Windows app (WPF / .NET 10) paired with a Cloudflare Worker you deploy yourself. The Worker proxies audio to [Whisper large-v3-turbo](https://developers.cloudflare.com/workers-ai/models/whisper-large-v3-turbo/) on Cloudflare Workers AI — 10,000 free neurons per day, which covers hours of dictation.
+## What it does
 
+- Records while you hold the hotkey, then transcribes and pastes on release.
+- Supports hands-free recording with a double-tap or toggle mode.
+- Restores your previous clipboard contents after pasting.
+- Copies instead of pasting when Windows blocks input to an administrator app.
+- Keeps transcript history on your machine. Audio clips are optional.
+- Lets you change the hotkey, microphone, silence trimming, history retention, and theme.
+- Downloads updates in the background and applies them when the app restarts.
+
+## How transcription works
+
+```text
+hotkey -> microphone -> MP3 -> your Cloudflare Worker -> Whisper -> paste at cursor
 ```
-You hold hotkey → app records mic → MP3 upload → your Cloudflare Worker → Whisper → text pasted at cursor
-```
 
-## Setup
+The app records 16 kHz mono WAV and compresses it to 24 kbps MP3 before upload. If Windows does not have the Media Foundation MP3 encoder, it sends the WAV instead. The Worker streams the request body directly to Workers AI, so it does not spend its limited CPU time repacking audio.
+
+Cloudflare's free Workers AI allowance is 10,000 neurons per day. Murmur estimates Whisper large-v3-turbo at 46.63 neurons per audio minute, which works out to roughly 3.5 hours of dictation per day. Treat that as an estimate. Cloudflare's meter is the one that counts.
+
+## Set up
 
 ### 1. Deploy the Worker
 
@@ -31,47 +40,75 @@ You need a free [Cloudflare account](https://dash.cloudflare.com/sign-up).
 cd worker
 npm install
 npx wrangler login
-npx wrangler secret put AUTH_TOKEN   # choose a long random secret — this is your API key
+npx wrangler secret put AUTH_TOKEN
 npm run deploy
 ```
 
-Note the Worker URL (`https://murmur.<you>.workers.dev`).
+When Wrangler asks for `AUTH_TOKEN`, enter a long random string. This is the API key the app will use. Do not reuse a password. Save it somewhere safe, then copy the Worker URL shown after deploy. It will look like `https://murmur.<you>.workers.dev`.
 
-Optional, for live usage reporting in the app:
+Usage reporting is optional. Without it, the app estimates usage from local recordings and shows the number with a `~` prefix. To use Cloudflare's account analytics instead:
 
 ```sh
-npx wrangler secret put CF_ACCOUNT_ID       # from the Workers & Pages overview page
-npx wrangler secret put CF_ANALYTICS_TOKEN  # API token with Account Analytics: Read
+npx wrangler secret put CF_ACCOUNT_ID
+npx wrangler secret put CF_ANALYTICS_TOKEN
 npm run deploy
 ```
+
+`CF_ACCOUNT_ID` is on the Workers and Pages overview page. `CF_ANALYTICS_TOKEN` needs `Account Analytics: Read`.
 
 ### 2. Install the app
 
-Download `geobasinas.Murmur-win-Setup.exe` from [Releases](../../releases/latest) and run it. Windows SmartScreen will warn because the installer isn't code-signed — click **More info → Run anyway**.
+Download `geobasinas.Murmur-win-Setup.exe` from [the latest release](../../releases/latest) and run it.
 
-On first launch, enter your Worker URL and the secret you chose. Pick a hotkey, and you're dictating.
+The installer is not code-signed, so Windows SmartScreen will warn you. That warning is expected. Click "More info", then "Run anyway".
 
-## Usage
+On first launch, enter the Worker URL and your `AUTH_TOKEN`. Pick a hotkey. After that, you can dictate.
+
+## Daily use
 
 | Action | Result |
 | --- | --- |
 | Hold hotkey, speak, release | Transcribes and pastes at the cursor |
-| Double-tap hotkey (hold mode) | Hands-free recording until you press again or click stop |
+| Double-tap hotkey in hold mode | Records hands-free until you press it again or click stop |
 | Esc | Cancels the recording |
-| Right-click tray icon | Dictate, pause, open, settings, quit |
+| Right-click tray icon | Shows dictate, pause, open, settings, and quit |
 
-If the target app runs as administrator, Windows blocks the paste — Murmur copies the text instead and tells you.
+Murmur pastes by copying the transcript and sending `Ctrl+V`. Most Windows apps accept that. Some do not. Apps running as administrator block the injected keystroke, and a few programs use a different paste shortcut. When Murmur knows paste will be blocked, it copies the transcript instead and tells you.
 
-## Building from source
+## Privacy and local data
+
+The Worker streams audio to Cloudflare Workers AI and returns the transcript. It does not write audio or transcripts to storage. Cloudflare processes the audio under your own account and its Workers AI terms.
+
+Everything the app keeps is local:
+
+- Settings, history, optional audio clips, and error logs live in `%LOCALAPPDATA%\Murmur`.
+- The installer puts the app in `%LOCALAPPDATA%\geobasinas.Murmur`.
+- Keeping those folders separate means an update or uninstall does not wipe your settings and history.
+
+## Build it yourself
+
+App:
 
 ```sh
-dotnet build                    # the app
-cd worker && npm run typecheck  # the worker
+dotnet build
+dotnet run --project app
 ```
 
-Releases are built and published by GitHub Actions: bump `<Version>` in `app/Murmur.csproj`, push to `main`, and a new installer appears under Releases. Installed copies update themselves.
+Worker:
 
-See [AGENTS.md](AGENTS.md) for architecture notes.
+```sh
+cd worker
+npm run typecheck
+npm run dev
+```
+
+Local Worker development still calls the real Workers AI account.
+
+## Release a new version
+
+Bump `<Version>` in `app/Murmur.csproj`, then push to `main`. GitHub Actions builds the app, packs it with Velopack, and publishes a GitHub release. If a release for that version already exists, the workflow skips the publish step.
+
+See [AGENTS.md](AGENTS.md) for architecture notes and implementation details.
 
 ## License
 
