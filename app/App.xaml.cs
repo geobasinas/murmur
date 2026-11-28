@@ -51,6 +51,7 @@ public partial class App : Application
     public static DictationController Controller => ((App)Current)._controller!;
     public static KeyboardHook Hook => ((App)Current)._hook!;
     public static ThemeManager Themes => ((App)Current)._theme!;
+    public static UpdateService Updates => ((App)Current)._updates;
 
     protected override void OnStartup(StartupEventArgs e)
     {

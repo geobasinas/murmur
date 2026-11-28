@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
+using System.Reflection;
+using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Murmur.Core;
@@ -13,12 +15,15 @@ public partial class SettingsViewModel : ObservableObject
     public AppSettings Settings { get; }
     public ConnectionStatus Connection { get; }
     readonly HistoryStore _history;
+    readonly UpdateService _updates;
 
-    public SettingsViewModel(AppSettings settings, ConnectionStatus connection, HistoryStore history)
+    public SettingsViewModel(AppSettings settings, ConnectionStatus connection, HistoryStore history, UpdateService updates)
     {
         Settings = settings;
         Connection = connection;
         _history = history;
+        _updates = updates;
+        _updates.StateChanged += () => Application.Current.Dispatcher.BeginInvoke(RefreshUpdateInfo);
         Connection.PropertyChanged += (_, _) => RefreshStatus();
         settings.PropertyChanged += (_, e) =>
         {
@@ -28,9 +33,10 @@ public partial class SettingsViewModel : ObservableObject
                 _history.Prune(settings.KeepHistoryDays);
         };
         RefreshStatus();
+        RefreshUpdateInfo();
     }
 
-    public static readonly string[] Tabs = { "General", "Worker", "Audio", "Privacy" };
+    public static readonly string[] Tabs = { "General", "Worker", "Audio", "Privacy", "About" };
     public static readonly string[] Modes = { "Hold", "Toggle" };
     public static readonly string[] Themes = { "System", "Light", "Dark" };
     public static readonly string[] MaxLens = { "1 min", "5 min", "10 min" };
@@ -108,6 +114,78 @@ public partial class SettingsViewModel : ObservableObject
             Settings.MicrophoneName = value > 0 && value < MicNames.Count ? MicNames[value] : "";
             OnPropertyChanged();
         }
+    }
+
+    // ---- about ----
+    public string VersionText { get; } = $"v{AppVersion()}";
+
+    [ObservableProperty] public partial string InstallText { get; set; } = "";
+    [ObservableProperty] public partial string UpdateStatusText { get; set; } = "";
+    [ObservableProperty] public partial string UpdateDetailText { get; set; } = "";
+    [ObservableProperty] public partial string CheckUpdatesText { get; set; } = "Check";
+    [ObservableProperty] public partial bool CanCheckUpdates { get; set; }
+    [ObservableProperty] public partial bool HasPendingUpdate { get; set; }
+
+    static string AppVersion()
+    {
+        var asm = Assembly.GetExecutingAssembly();
+        var informational = asm.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        var version = informational?.Split('+')[0];
+        if (!string.IsNullOrWhiteSpace(version)) return version;
+        return asm.GetName().Version?.ToString(3) ?? "unknown";
+    }
+
+    void RefreshUpdateInfo()
+    {
+        var busy = _updates.State is UpdateCheckState.Checking or UpdateCheckState.Downloading;
+        InstallText = _updates.IsInstalled ? "Installed copy" : "Development or portable run";
+        CanCheckUpdates = _updates.IsInstalled && !busy;
+        HasPendingUpdate = _updates.Pending != null;
+        CheckUpdatesText = _updates.State == UpdateCheckState.Downloading ? "Downloading" : busy ? "Checking" : "Check";
+        UpdateStatusText = _updates.State switch
+        {
+            UpdateCheckState.Unavailable => "Unavailable",
+            UpdateCheckState.Idle => "Not checked yet",
+            UpdateCheckState.Checking => "Checking",
+            UpdateCheckState.Downloading => "Downloading",
+            UpdateCheckState.UpToDate => "Up to date",
+            UpdateCheckState.UpdateReady when _updates.Pending != null => $"v{_updates.Pending.TargetFullRelease.Version} ready",
+            UpdateCheckState.UpdateReady => "Update ready",
+            UpdateCheckState.Failed => "Check failed",
+            _ => "Unknown",
+        };
+        UpdateDetailText = _updates.State switch
+        {
+            UpdateCheckState.Unavailable => "Updates work in installed copies.",
+            UpdateCheckState.Idle => "Murmur checks automatically every 6 hours.",
+            UpdateCheckState.Checking => "Talking to GitHub.",
+            UpdateCheckState.Downloading => "The update will be ready when the download finishes.",
+            UpdateCheckState.UpToDate => LastCheckedText(),
+            UpdateCheckState.UpdateReady when _updates.Pending != null => $"Restart Murmur to apply v{_updates.Pending.TargetFullRelease.Version}.",
+            UpdateCheckState.UpdateReady => "Restart Murmur to apply the update.",
+            UpdateCheckState.Failed => FailedUpdateText(),
+            _ => "",
+        };
+    }
+
+    string LastCheckedText() => _updates.LastCheckedAt is { } at
+        ? $"Last checked {at.LocalDateTime:g}."
+        : "Murmur checks automatically every 6 hours.";
+
+    string FailedUpdateText() => string.IsNullOrWhiteSpace(_updates.LastError)
+        ? "Could not check for updates. Murmur will try again later."
+        : $"Could not check for updates: {_updates.LastError}";
+
+    [RelayCommand]
+    async Task CheckUpdates() => await _updates.CheckNow();
+
+    [RelayCommand]
+    void RestartToUpdate() => _updates.RestartToUpdate();
+
+    [RelayCommand]
+    void OpenProject()
+    {
+        Process.Start(new ProcessStartInfo("https://github.com/geobasinas/murmur") { UseShellExecute = true });
     }
 
     // ---- privacy ----

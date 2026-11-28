@@ -23,7 +23,7 @@ public partial class SettingsPage : UserControl
     public SettingsPage()
     {
         InitializeComponent();
-        _vm = new SettingsViewModel(App.Settings, App.Controller.Connection, App.History);
+        _vm = new SettingsViewModel(App.Settings, App.Controller.Connection, App.History, App.Updates);
         DataContext = _vm;
 
         _vm.PropertyChanged += (_, e) =>

@@ -3,17 +3,25 @@ using Velopack.Sources;
 
 namespace Murmur.Core;
 
+public enum UpdateCheckState { Unavailable, Idle, Checking, Downloading, UpToDate, UpdateReady, Failed }
+
 public class UpdateService
 {
     const string RepoUrl = "https://github.com/geobasinas/murmur";
     static readonly TimeSpan FirstCheckDelay = TimeSpan.FromSeconds(15);
     static readonly TimeSpan CheckInterval = TimeSpan.FromHours(6);
 
+    readonly SemaphoreSlim _checkLock = new(1, 1);
     UpdateManager? _mgr;
     UpdateInfo? _pending;
 
     public UpdateInfo? Pending => _pending;
+    public UpdateCheckState State { get; private set; } = UpdateCheckState.Idle;
+    public DateTimeOffset? LastCheckedAt { get; private set; }
+    public string? LastError { get; private set; }
+    public bool IsInstalled => _mgr?.IsInstalled == true;
     public event Action? PendingChanged;
+    public event Action? StateChanged;
 
     public void Start()
     {
@@ -23,10 +31,15 @@ public class UpdateService
         }
         catch (Exception e)
         {
+            SetState(UpdateCheckState.Unavailable);
             ErrorLog.Write(e);
             return;
         }
-        if (!_mgr.IsInstalled) return; // dev / portable run
+        if (!_mgr.IsInstalled)
+        {
+            SetState(UpdateCheckState.Unavailable);
+            return; // dev / portable run
+        }
         _ = Loop();
     }
 
@@ -40,21 +53,55 @@ public class UpdateService
         }
     }
 
+    public async Task CheckNow() => await CheckOnce();
+
     async Task CheckOnce()
     {
+        if (_mgr == null || !IsInstalled)
+        {
+            SetState(UpdateCheckState.Unavailable);
+            return;
+        }
+        if (!await _checkLock.WaitAsync(0)) return;
         try
         {
-            var update = await _mgr!.CheckForUpdatesAsync();
-            if (update == null) return;
-            if (_pending != null && update.TargetFullRelease.Version == _pending.TargetFullRelease.Version) return;
+            SetState(UpdateCheckState.Checking);
+            var update = await _mgr.CheckForUpdatesAsync();
+            LastCheckedAt = DateTimeOffset.Now;
+            LastError = null;
+            if (update == null)
+            {
+                SetState(_pending == null ? UpdateCheckState.UpToDate : UpdateCheckState.UpdateReady);
+                return;
+            }
+            if (_pending != null && update.TargetFullRelease.Version == _pending.TargetFullRelease.Version)
+            {
+                SetState(UpdateCheckState.UpdateReady);
+                return;
+            }
+
+            SetState(UpdateCheckState.Downloading);
             await _mgr.DownloadUpdatesAsync(update);
             _pending = update;
             PendingChanged?.Invoke();
+            SetState(UpdateCheckState.UpdateReady);
         }
         catch (Exception e)
         {
+            LastError = e.Message;
             ErrorLog.Write(e);
+            SetState(UpdateCheckState.Failed);
         }
+        finally
+        {
+            _checkLock.Release();
+        }
+    }
+
+    void SetState(UpdateCheckState state)
+    {
+        State = state;
+        StateChanged?.Invoke();
     }
 
     public void RestartToUpdate()

@@ -336,6 +336,57 @@
                         </StackPanel>
                     </Border>
                 </StackPanel>
+
+                <!-- ==================== ABOUT ==================== -->
+                <StackPanel Visibility="{Binding TabIndex, Converter={StaticResource EqVis}, ConverterParameter=4}">
+                    <TextBlock Style="{DynamicResource SectionLabel}" Text="Application"/>
+                    <Border Style="{DynamicResource Card}">
+                        <StackPanel>
+                            <v:SettingRow Title="Version" Description="{Binding InstallText}">
+                                <v:SettingRow.RowContent>
+                                    <TextBlock Text="{Binding VersionText}" FontSize="12.5" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource TextSecondary}"/>
+                                </v:SettingRow.RowContent>
+                            </v:SettingRow>
+                            <Border Style="{StaticResource RowLine}"/>
+                            <v:SettingRow Title="Project" Description="Source code, releases, and issue reports.">
+                                <v:SettingRow.RowContent>
+                                    <Button Style="{StaticResource SecondaryButton}" MinWidth="72"
+                                            Content="GitHub"
+                                            Command="{Binding OpenProjectCommand}"/>
+                                </v:SettingRow.RowContent>
+                            </v:SettingRow>
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock Style="{DynamicResource SectionLabel}" Text="Updates"
+                               Margin="0,12,0,6"/>
+                    <Border Style="{DynamicResource Card}">
+                        <StackPanel>
+                            <v:SettingRow Title="Status" Description="{Binding UpdateDetailText}">
+                                <v:SettingRow.RowContent>
+                                    <TextBlock Text="{Binding UpdateStatusText}" FontSize="12.5" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource TextSecondary}"/>
+                                </v:SettingRow.RowContent>
+                            </v:SettingRow>
+                            <Border Style="{StaticResource RowLine}"/>
+                            <v:SettingRow Title="Manual check" Description="Checks GitHub and downloads any new release.">
+                                <v:SettingRow.RowContent>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Style="{StaticResource SecondaryButton}" MinWidth="72"
+                                                Content="{Binding CheckUpdatesText}"
+                                                IsEnabled="{Binding CanCheckUpdates}"
+                                                Command="{Binding CheckUpdatesCommand}"/>
+                                        <Button Style="{StaticResource PrimaryButton}" MinWidth="112" Margin="8,0,0,0"
+                                                Content="Restart to update"
+                                                Visibility="{Binding HasPendingUpdate, Converter={StaticResource B2V}}"
+                                                Command="{Binding RestartToUpdateCommand}"/>
+                                    </StackPanel>
+                                </v:SettingRow.RowContent>
+                            </v:SettingRow>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
             </Grid>
               </Grid>
         </ScrollViewer>
